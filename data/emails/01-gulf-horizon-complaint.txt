@@ -1,0 +1,48 @@
+SYNTHETIC TRAINING DATA. Fictitious customer, people and accounts.
+
+From:    Rania Al-Saleh <r.alsaleh@gulfhorizon-trading.example>
+To:      Corporate Service Desk
+Cc:      Fahad Al-Mulla (Relationship Manager)
+Date:    Thursday 26 November 2026, 07:52
+Subject: URGENT - 9 supplier payments rejected again - customer CUST-4417
+
+Dear Corporate Service team,
+
+Yesterday morning (25 November, around 08:15) we uploaded our weekly supplier
+batch through the Corporate Portal. Out of 12 payments, 9 were rejected with the
+message "Invalid beneficiary IBAN". Three went through.
+
+These are the same suppliers we paid without any problem earlier this month
+through online banking. Nothing has changed on their side. Two of them have now
+put our account on hold and Shuwaikh Auto Parts has stopped deliveries, which is
+affecting our operations.
+
+The rejected payments are:
+
+  Invoice        Supplier                         Amount (KWD)   IBAN as uploaded
+  GHT-INV-5530   Kaifan Medical Supplies W.L.L.    3,719.534     KW38GULB436283394631409849453
+  GHT-INV-5531   Rai Packaging Industries          2,758.274     KW34CBKU059224063328503650330
+  GHT-INV-5532   Fintas Logistics W.L.L.          11,769.811     KW70KFHO641915069484479155966
+  GHT-INV-5533   Mangaf Cold Stores Co.            7,178.497     KW33BBYN940935045837613312816
+  GHT-INV-5534   Shuwaikh Auto Parts Co.          24,880.650     KW15 NBOK 6992 8283 6098 4809 7720 02
+  GHT-INV-5535   Ahmadi Industrial Gases Co.      11,295.927     KW77 BRGN 4728 0779 8934 0598 7235 23
+  GHT-INV-5536   Hawally Electronics W.L.L.       16,052.387     KW68 ABKK 5880 5745 8708 1630 5872 34
+  GHT-INV-5537   Dasman Facilities Co.            18,921.888     KW51GULB9174969873888939267104
+  GHT-INV-5538   Sharq Office Supplies W.L.L.      6,502.936     KW86KFHO5727137549619172711608
+
+Total rejected: KWD 103,079.904
+
+The IBANs come straight from our ERP system, which our IT team says has not
+changed. In my view your portal is rejecting valid accounts.
+
+We need:
+  1. All 9 payments processed today.
+  2. Confirmation of the cause, so this does not happen in next week's batch.
+  3. A refund of any charges applied to the rejected payments.
+
+This is the second time this quarter. I would appreciate a call from our
+relationship manager before 12:00 today.
+
+Regards,
+Rania Al-Saleh
+Finance Manager, Gulf Horizon Trading Co. W.L.L.
