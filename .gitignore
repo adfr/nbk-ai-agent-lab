@@ -1,6 +1,10 @@
-outbox/*
-!outbox/.gitkeep
 __pycache__/
+*.py[cod]
 .pytest_cache/
 .env
 data/status_overrides.json
+outbox/drafts/*
+outbox/sent/*
+outbox/traces/*
+!outbox/.gitkeep
+outbox/eval_report.json

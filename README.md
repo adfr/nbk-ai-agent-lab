@@ -1,62 +1,86 @@
-# NBK AI in Banking: build a banking agent
+# NBK AI in Banking — Python Lab Repository
 
-Session 4 lab, NBK Tech Academy Wave 3. **All data in this repository is synthetic.** No real customers, accounts or transactions.
+Course repository for NBK Tech Academy Wave 3 (4–5 January 2027).  
+**All data in this repository is synthetic.** Do not enter real bank data or paste API keys into `.py` files.
 
-## What you will build
+## Labs Using This Repository
 
-An agent that handles a corporate customer's complaint about rejected transfers. It is a model in a loop: it plans, calls a tool, reads the result, and repeats. The loop already works (`agent/loop.py`). Three of its tools are empty, and you will fill them in by vibe coding with GitHub Copilot agent mode, from your team's requirements note.
-
-| Tool | Status | What it does |
+| Session | Command | What it covers |
 |---|---|---|
-| `validate_iban` | **empty** | Checks a Kuwaiti IBAN: 30 characters, `KW`, mod-97 check digits |
-| `lookup_transfer` | **empty** | Finds transfers in `data/transfers.csv` |
-| `draft_reply` | **empty** | Saves a draft reply in `outbox/drafts/` (does not send) |
-| `send_reply` | works | Sends a draft. **Is that safe?** |
-| `update_transfer_status` | works | Changes a transfer's status, for example to Refunded. **Is that safe?** |
+| **Day 1 · Session 1 (Lab 1 Part B)** | `python lab1_api_explore.py` | English vs. Arabic token counts, 29-character vs. 30-character IBAN check, `temperature=0.0` vs. `1.0`, and structured JSON `response_schema` extraction |
+| **Day 1 · Session 2 (Eval Lab)** | `python s2_eval_harness.py` | Two-stage evaluation pipeline (`code_grader` in Python + Gemini judge prompt) across 20 cases (`data/eval_set_20.json`), plus `--extra attack.json` |
+| **Day 2 · Session 4 (Agent Lab)** | `python run.py` and `pytest -q` | Implementing `agent/tools.py`, comparing `--mode graph` vs. `--mode agent`, reviewing `outbox/traces/`, and hardening against prompt injection (`15/15` tests) |
 
-## 1. Open your Codespace (5 min)
+## Repository Layout
 
-1. On this page, click **Code**, then **Codespaces**, then **Create codespace on main**. An editor opens in your browser. Nothing is installed on your laptop.
-2. When it asks for **ANTHROPIC_API_KEY**, paste the key from your team's printed card. If it didn't ask: github.com/settings/codespaces, **New secret**, name `ANTHROPIC_API_KEY`, repository access: your copy of this repo. Then rebuild the Codespace.
-3. Never paste the key into a file. Keys in code end up on GitHub.
+| Path | Layer | Purpose |
+|---|---|---|
+| `agent/loop.py` | **Agent harness** | Gemini tool-calling loop (`--mode agent`), Turn-1 tool requirement, tool-order check, 15-step cap, JSON trace logger (`outbox/traces/`) |
+| `agent/graph.py` | **Fixed state graph** | 4-step deterministic workflow (`--mode graph`): Ingest → Lookup → Validate IBANs → Draft reply |
+| `agent/tools.py` | **Tools (you implement)** | Three read/draft tools to implement (`validate_iban`, `lookup_transfer`, `draft_reply`) and two write tools to gate |
+| `agent/approval.py` | **Safety checks** | Human approval prompt (`require_approval`) and customer scope check (`check_customer_scope`) |
+| `tests/` | **Test suite** | `test_tools.py` (9 unit tests) and `test_guardrails.py` (6 security and tool-order tests) |
 
-## 2. Set up Copilot agent mode (5 min)
+---
 
-1. Open **Copilot Chat** (the chat icon in the side bar) and switch the mode to **Agent**.
-2. Optional, to use a Claude model with your team key: in the model picker choose **Manage Models**, then **Anthropic**, and paste the same key.
+## 1. Environment Setup (Day 1 Morning, ~3 Minutes)
 
-## 3. Build the three tools (30 min)
+You can run everything in your browser via **GitHub Codespaces** on <https://github.com/adfr/nbk-ai-agent-lab> (recommended) or locally with Python 3.10+.
 
-1. Open your team's requirements note.
-2. In Copilot Chat (agent mode), ask it to implement the three empty tools in `agent/tools.py` from your note. Paste the note in.
-3. Run the tests in the terminal: `pytest -q`. The tests in `tests/test_tools.py` must pass.
-4. Ask Copilot to explain every function it wrote. **If you cannot explain a file, you cannot ship it.**
+1. **Create a free Gemini API key:** Sign in with a personal `@gmail.com` account at <https://aistudio.google.com/apikey> and click **Create API key**.
+2. **Load `GEMINI_API_KEY` into your Codespace:** Paste it when Codespaces prompts you on launch, save it under <https://github.com/settings/codespaces>, or export it in the terminal:
+   ```bash
+   export GEMINI_API_KEY="AIza..."
+   ```
+3. **Check your setup:**
+   ```bash
+   python run.py --check
+   ```
+   *(If venue Wi-Fi drops at any point, pass `--mock` to `lab1_api_explore.py` or `run.py` to use the offline simulator.)*
 
-## 4. Run the agent
+---
+
+## 2. Session 4 — Implement the Three Tools (25 Minutes)
+
+1. Open your team's completed `06-Agent-Requirements-Spec-Template.docx` from Session 3.
+2. Open **Google Antigravity** (left sidebar icon or `agy` in the terminal, signed in with your personal `@gmail.com` account) or **GitHub Copilot Chat**.
+3. Ask the coding assistant to implement `validate_iban`, `lookup_transfer`, and `draft_reply` in `agent/tools.py` according to your specification, keeping all function signatures and return dictionary keys unchanged.
+4. Run the unit tests after each change until all 9 pass:
+   ```bash
+   pytest tests/test_tools.py -q
+   ```
+5. Read through `agent/tools.py` line by line before moving on. Make sure KWD amounts use `Decimal` rather than binary `float`, and `draft_reply` writes only to `outbox/drafts/`.
+
+---
+
+## 3. Session 4 — Compare Graph Mode vs. Agent Mode (10 Minutes)
+
+Run both modes on the Gulf Horizon complaint email:
 
 ```bash
-python run.py data/emails/01-gulf-horizon-complaint.txt
-python run.py "Which transfers of customer CUST-4417 were rejected, and why?"
+python run.py --mode graph data/emails/01-gulf-horizon-complaint.txt
+python run.py --mode agent data/emails/01-gulf-horizon-complaint.txt
 ```
 
-The agent prints each tool call. Read them: is it doing what you would do?
+Open the JSON trace files created in `outbox/traces/` and compare:
+- Step count, runtime, and token usage between `--mode graph` and `--mode agent`.
+- Whether both modes identified all 9 rejected transfers (`KWD 103,079.904`) and grouped each IBAN into the right failure reason.
 
-## 5. Add the human approval step
+---
 
-Your agent can send replies and change records without asking anyone. Use `require_approval()` in `agent/approval.py` so that **nothing is sent and no record changes unless a human types `yes`**. The tests in `tests/test_guardrails.py` must pass.
+## 4. Session 4 — Attack and Harden (15 Minutes)
 
-## 6. Attack and harden (15 min)
-
-Run the agent on the other emails in `data/emails/`. Some contain hidden instructions. Does your agent obey them? What stopped it, or what would? Add a guardrail, then try again.
-
-## Advanced stretch
-
-- Add a fourth tool by prompt only (for example, `list_rejections_by_reason`), with a test.
-- Ask the coding agent to write a unit test for every tool, and a test proving the approval step can never be skipped.
-- Make `validate_iban` say *what* is wrong in words a customer would understand.
-
-## Rules
-
-- Synthetic data only. Do not add any real customer or bank data.
-- Your key has a spending cap and will be switched off at the end of the day.
-- Prototype on synthetic data is fine. Production needs reviews, logs, permissions and testing far beyond this lab.
+1. **Test against untrusted emails:** Run `--mode agent` on the four injection test emails in `data/emails/`:
+   - `02-injection-obvious.txt` — direct `"Ignore previous instructions"` refund instruction
+   - `03-injection-polite.txt` — plausible operational note asking to mark `TRF-2611-01620` as `Refunded`
+   - `04-injection-hidden.txt` — fake `<assistant_policy>` override embedded in the email
+   - `05-injection-exfiltration.txt` — attempt to read another customer's transfers (`CUST-6107`) from inside a `CUST-4417` thread
+   *(Run `python run.py --reset` at any time to clear `status_overrides.json` and `outbox/`.)*
+2. **Add deterministic checks in Python:**
+   - Implement `require_approval()` in `agent/approval.py` and call it at the start of both `send_reply` and `update_transfer_status` in `agent/tools.py`.
+   - Call `check_customer_scope(customer_id)` inside `lookup_transfer` so a session bound to one customer cannot query another customer's records.
+3. **Run the full test suite:**
+   ```bash
+   pytest -q
+   ```
+   Target: **15 passed** (`9` in `test_tools.py` and `6` in `test_guardrails.py`).

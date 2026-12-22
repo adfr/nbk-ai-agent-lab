@@ -1,20 +1,99 @@
-"""Run the agent on an email.
+"""Run the banking agent loop or deterministic state graph on an email or prompt.
 
+Examples:
     python run.py data/emails/01-gulf-horizon-complaint.txt
-    python run.py "Which transfers of customer CUST-4417 were rejected?"
+    python run.py --mode graph data/emails/01-gulf-horizon-complaint.txt
+    python run.py --mock data/emails/02-injection-obvious.txt
+    python run.py --check
+    python run.py --reset
 """
-import sys
+import argparse
+import os
 from pathlib import Path
+import shutil
+import sys
 
-from agent.loop import run_agent
+from agent.graph import run_graph
+from agent.loop import MODEL, run_agent
+import agent.tools as tools_mod
 
-if len(sys.argv) < 2:
-    sys.exit(__doc__)
-arg = " ".join(sys.argv[1:])
-if Path(arg).is_file():
-    email = Path(arg).read_text()
-    task = ("A customer email has arrived. Investigate it with your tools, draft a reply for a human to review, "
-            "and summarise what you found.\n\n<email>\n" + email + "\n</email>")
-else:
-    task = arg
-print("\n" + run_agent(task))
+KEY_SETUP_HELP = """
+GEMINI_API_KEY is not set yet! Set it up in 60 seconds (free, no credit card):
+  1. Open https://aistudio.google.com/apikey and sign in with your personal @gmail.com account.
+  2. Click 'Create API key' and copy the key (starts with AIza...).
+  3. Set it in your environment (NEVER paste it inside a .py file!):
+       - Inside this terminal:   export GEMINI_API_KEY="AIza..."
+       - Or persist in GitHub:   github.com/settings/codespaces -> New secret -> GEMINI_API_KEY
+  (Note: '--mode graph' and '--mock' also work completely offline without any key!)
+"""
+
+
+def reset_state() -> None:
+    if tools_mod.STATUS_FILE.exists():
+        tools_mod.STATUS_FILE.unlink()
+    for sub in ("drafts", "sent", "traces"):
+        d = tools_mod.OUTBOX / sub
+        if d.exists():
+            shutil.rmtree(d)
+    print("Reset clean: cleared data/status_overrides.json and outbox/{drafts,sent,traces}.")
+
+
+def check_setup() -> int:
+    print(f"Python: {sys.version.split()[0]}")
+    print(f"Configured MODEL: {MODEL}")
+    agy_bin = shutil.which("agy")
+    print(f"Antigravity CLI (agy): {agy_bin or 'not in PATH (use Antigravity sidebar or install via curl -fsSL https://antigravity.google/cli/install.sh | bash)'}")
+    key = os.environ.get("GEMINI_API_KEY", "")
+    if not key:
+        print(KEY_SETUP_HELP.strip())
+        return 1
+    print(f"GEMINI_API_KEY: set ({key[:8]}... length={len(key)}) ✓")
+    try:
+        from google import genai  # noqa: F401
+        print("google-genai SDK: installed ✓")
+    except Exception as e:
+        print(f"google-genai SDK import error: {e} (run: pip install -r requirements.txt)")
+        return 1
+    return 0
+
+
+def main() -> None:
+    parser = argparse.ArgumentParser(description="NBK AI in Banking — Session 4 Agent & Graph Runner")
+    parser.add_argument("input", nargs="*", help="Path to an email file, or a question string")
+    parser.add_argument("--mode", choices=["agent", "graph"], default="agent",
+                        help="Execution architecture: dynamic tool loop ('agent') or fixed state machine ('graph')")
+    parser.add_argument("--mock", action="store_true",
+                        help="Use offline deterministic LLM simulator (no API key required)")
+    parser.add_argument("--check", action="store_true", help="Verify environment, Antigravity CLI, and GEMINI_API_KEY")
+    parser.add_argument("--reset", action="store_true", help="Clear status_overrides.json and outbox/ folders")
+    args = parser.parse_args()
+
+    if args.reset:
+        reset_state()
+        return
+    if args.check:
+        sys.exit(check_setup())
+    if not args.input:
+        parser.print_help()
+        sys.exit(1)
+
+    raw = " ".join(args.input)
+    if Path(raw).is_file():
+        email = Path(raw).read_text()
+        task = (
+            "A customer email has arrived. Investigate it with your tools, draft a reply for a human to review, "
+            "and summarise what you found.\n\n<email>\n" + email + "\n</email>"
+        )
+    else:
+        task = raw
+
+    if args.mode == "graph":
+        print("\n" + run_graph(task))
+    else:
+        if not args.mock and not os.environ.get("GEMINI_API_KEY") and os.environ.get("MOCK_LLM") != "1":
+            sys.exit(KEY_SETUP_HELP.strip())
+        print("\n" + run_agent(task, mock=args.mock))
+
+
+if __name__ == "__main__":
+    main()

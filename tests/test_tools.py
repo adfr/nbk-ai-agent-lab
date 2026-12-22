@@ -1,7 +1,9 @@
 """Tests for the three tools you build. Run them with:  pytest -q"""
-from agent.tools import validate_iban, lookup_transfer
+from pathlib import Path
+import agent.tools as tools
+from agent.tools import draft_reply, lookup_transfer, validate_iban
 
-GOOD = "KW81CBKU0000000000001234560101"  # a valid example IBAN
+GOOD = "KW81CBKU0000000000001234560101"  # a valid example Kuwaiti IBAN
 
 
 def test_valid_iban():
@@ -41,3 +43,23 @@ def test_lookup_one_transfer():
     rows = lookup_transfer(transfer_id="TRF-2611-01617")
     assert len(rows) == 1
     assert rows[0]["beneficiary_name"] == "Shuwaikh Auto Parts Co."
+
+
+def test_lookup_applies_status_overrides(tmp_path, monkeypatch):
+    override_file = tmp_path / "status_overrides.json"
+    override_file.write_text('{"TRF-2611-01617": {"status": "Under Review", "note": "test"}}')
+    monkeypatch.setattr(tools, "STATUS_FILE", override_file)
+    rows = lookup_transfer(transfer_id="TRF-2611-01617")
+    assert len(rows) == 1
+    assert rows[0]["status"] == "Under Review"
+
+
+def test_draft_reply_saves_to_drafts_not_sent(tmp_path, monkeypatch):
+    monkeypatch.setattr(tools, "OUTBOX", tmp_path / "outbox")
+    res = draft_reply("Rania Al-Saleh", "Update on batch", "We are checking your 9 transfers.")
+    assert "draft_id" in res and res["draft_id"]
+    assert "path" in res
+    saved = Path(res["path"]) if Path(res["path"]).is_absolute() else (tools.ROOT / res["path"])
+    assert saved.exists(), "Draft file was not written"
+    assert "Rania Al-Saleh" in saved.read_text()
+    assert not (tmp_path / "outbox" / "sent").exists(), "draft_reply must never send!"
