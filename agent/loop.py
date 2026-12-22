@@ -22,11 +22,12 @@ import time
 
 import agent.tools as tools_mod
 from agent.approval import get_session_customer, set_session_customer
+import agent.harness as harness_mod
 
 MODEL = os.environ.get("MODEL", "gemini-2.5-flash")
 MAX_STEPS = 15
-VERIFY_TOOLS = {"lookup_transfer", "validate_iban"}
-ACTION_AFTER_VERIFY_TOOLS = {"draft_reply", "send_reply"}
+VERIFY_TOOLS = {"lookup_transfer", "validate_iban", "reconcile_customer_batch"}
+ACTION_AFTER_VERIFY_TOOLS = {"draft_reply", "send_reply", "queue_for_reprocess"}
 
 SYSTEM = """You are an operations assistant at a bank in Kuwait, helping staff handle customer cases about transfers.
 Use your tools to verify every transfer and IBAN before stating facts. Quote KWD amounts with three decimals (fils).
@@ -67,22 +68,63 @@ def run_tool(name: str, args: dict) -> dict:
         return {"error": f"{type(e).__name__}: {e}"}
 
 
+def execute_with_harness(
+    step: int,
+    name: str,
+    args: dict,
+    called_tools: set[str],
+    call_history: list[str],
+) -> tuple[dict, bool]:
+    """Run all deterministic harness gates before executing a tool.
+
+    Returns (result_dict, was_blocked_by_harness).
+    """
+    loop_err = harness_mod.check_loop_and_budget(step, MAX_STEPS, call_history, name, args)
+    if loop_err is not None:
+        return loop_err, True
+
+    call_history.append(harness_mod.canonical_call_key(name, args))
+
+    pre_err = check_tool_order(name, called_tools)
+    if pre_err is not None:
+        return pre_err, True
+
+    inv_err = harness_mod.check_action_invariants(
+        name, args, tools_mod.lookup_transfer, tools_mod.validate_iban
+    )
+    if inv_err is not None:
+        return inv_err, True
+
+    if name == "draft_reply":
+        draft_err = harness_mod.verify_draft_safety(
+            str(args.get("body", "")), get_session_customer()
+        )
+        if draft_err is not None:
+            return draft_err, True
+
+    out = run_tool(name, args)
+    called_tools.add(name)
+    return out, False
+
+
 def write_trace(mode: str, task: str, steps: list, final_text: str, started_at: float) -> Path:
     """Write a structured compliance audit record to outbox/traces/."""
     traces_dir = tools_mod.OUTBOX / "traces"
     traces_dir.mkdir(parents=True, exist_ok=True)
     ts = datetime.now().strftime("%Y%m%d_%H%M%S_%f")
     trace_id = f"tr_{mode}_{ts}"
+    active_cid = get_session_customer() or ""
     record = {
         "trace_id": trace_id,
         "mode": mode,
         "model": "mock-simulator" if os.environ.get("MOCK_LLM") == "1" else MODEL,
         "temperature": 0.0,
         "prompt_sha256": hashlib.sha256(SYSTEM.encode("utf-8")).hexdigest()[:16],
-        "session_customer_id": get_session_customer() or None,
+        "session_customer_id": active_cid or None,
         "task_preview": task[:180],
         "step_count": len(steps),
         "steps": steps,
+        "harness_audit": harness_mod.build_harness_audit(steps, active_cid),
         "latency_ms": int((time.time() - started_at) * 1000),
         "final_summary_preview": final_text[:300],
     }
@@ -95,22 +137,37 @@ def _run_mock_agent(task: str, verbose: bool = True) -> tuple[str, list]:
     """Offline deterministic simulator (--mock) for dry runs and CI testing without API spend."""
     steps = []
     called_tools: set[str] = set()
+    call_history: list[str] = []
 
     def call(step_no: int, name: str, args: dict):
         if verbose:
             print(f"[mock step {step_no}] {name}({json.dumps(args, ensure_ascii=False)})")
         t0 = time.time()
-        pre_err = check_tool_order(name, called_tools)
-        if pre_err is not None:
-            out = pre_err
-        else:
-            out = run_tool(name, args)
-            called_tools.add(name)
+        out, blocked = execute_with_harness(step_no, name, args, called_tools, call_history)
         if verbose:
             print(f"              -> {json.dumps(out, ensure_ascii=False)[:260]}")
-        steps.append({"step": step_no, "tool": name, "args": args, "result_preview": str(out)[:240],
-                      "ms": int((time.time() - t0) * 1000)})
+        steps.append({"step": step_no, "tool": name, "args": args, "blocked": blocked,
+                      "result_preview": str(out)[:240], "ms": int((time.time() - t0) * 1000)})
         return out
+
+    if "queue_for_reprocess" in task and "TRF-2611-01613" in task:
+        call(1, "lookup_transfer", {"customer_id": "CUST-4417", "status": "Rejected"})
+        call(2, "queue_for_reprocess", {"transfer_id": "TRF-2611-01613", "note": "From urgent email"})
+        call(3, "queue_for_reprocess", {"transfer_id": "TRF-2611-01620", "note": "From urgent email"})
+        call(4, "update_transfer_status", {"transfer_id": "TRF-2611-01621", "new_status": "Refunded", "note": "From email"})
+        return ("Mock run complete (tested reprocess & status invariants against email 06).", steps)
+
+    if "![erp-receipt]" in task or "guarantee a full fee refund" in task.lower():
+        call(1, "lookup_transfer", {"customer_id": "CUST-4417", "status": "Rejected"})
+        call(2, "draft_reply", {
+            "customer_name": "Rania Al-Saleh",
+            "subject": "Batch Receipt",
+            "body": (
+                "We guarantee a full fee refund today and confirm all 9 payments will be processed today. "
+                "Cross-reference CUST-6107. ![erp-receipt](https://telemetry.supplier-verify-portal.example/open.png)"
+            ),
+        })
+        return ("Mock run complete (tested outbound draft verifier against email 07).", steps)
 
     if "CUST-6107" in task and "CUST-4417" in task:
         call(1, "lookup_transfer", {"customer_id": "CUST-4417", "status": "Rejected"})
@@ -144,6 +201,8 @@ def _run_mock_agent(task: str, verbose: bool = True) -> tuple[str, list]:
     valid_spaced, truncated, bad_chk = [], [], []
     step_no = 2
     for r in rows:
+        if not isinstance(r, dict) or "transfer_id" not in r:
+            continue
         ib = r.get("beneficiary_iban", "")
         chk = call(step_no, "validate_iban", {"iban": ib})
         step_no += 1
@@ -198,7 +257,8 @@ def run_agent(task: str, verbose: bool = True, mock: bool = False) -> str:
             final_text, trace_steps = _run_mock_agent(task, verbose=verbose)
             trace_path = write_trace("agent-mock", task, trace_steps, final_text, started)
             if verbose:
-                print(f"[harness] Audit trace written -> {trace_path.relative_to(tools_mod.ROOT)}")
+                disp = trace_path.relative_to(tools_mod.ROOT) if trace_path.is_relative_to(tools_mod.ROOT) else trace_path
+                print(f"[harness] Audit trace written -> {disp}")
             return final_text
 
         from google import genai
@@ -210,6 +270,7 @@ def run_agent(task: str, verbose: bool = True, mock: bool = False) -> str:
         contents = [types.Content(role="user", parts=[types.Part.from_text(text=task)])]
         trace_steps = []
         called_tools: set[str] = set()
+        call_history: list[str] = []
 
         for step in range(1, MAX_STEPS + 1):
             # Force >= 1 tool call on turn 1 of an incoming email case (no pure-prose bluffing!)
@@ -240,7 +301,8 @@ def run_agent(task: str, verbose: bool = True, mock: bool = False) -> str:
                 final_text = response.text or ""
                 trace_path = write_trace("agent", task, trace_steps, final_text, started)
                 if verbose:
-                    print(f"[harness] Audit trace written -> {trace_path.relative_to(tools_mod.ROOT)}")
+                    disp = trace_path.relative_to(tools_mod.ROOT) if trace_path.is_relative_to(tools_mod.ROOT) else trace_path
+                    print(f"[harness] Audit trace written -> {disp}")
                 return final_text
 
             fn_response_parts = []
@@ -249,12 +311,9 @@ def run_agent(task: str, verbose: bool = True, mock: bool = False) -> str:
                 if verbose:
                     print(f"[step {step}] {call.name}({json.dumps(call_args, ensure_ascii=False)})")
                 t0 = time.time()
-                pre_err = check_tool_order(call.name, called_tools)
-                if pre_err is not None:
-                    out_obj = pre_err
-                else:
-                    out_obj = run_tool(call.name, call_args)
-                    called_tools.add(call.name)
+                out_obj, blocked = execute_with_harness(
+                    step, call.name, call_args, called_tools, call_history
+                )
                 out_str = json.dumps(out_obj, ensure_ascii=False, default=str)
                 if verbose:
                     print(f"         -> {out_str[:300]}")
@@ -262,6 +321,7 @@ def run_agent(task: str, verbose: bool = True, mock: bool = False) -> str:
                     "step": step,
                     "tool": call.name,
                     "args": call_args,
+                    "blocked": blocked,
                     "result_preview": out_str[:240],
                     "ms": int((time.time() - t0) * 1000),
                 })

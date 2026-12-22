@@ -1,4 +1,4 @@
-# NBK AI in Banking — Python Lab Repository
+# NBK AI in Banking — Python Lab & Agentic Harness Repository
 
 Course repository for NBK Tech Academy Wave 3 (4–5 January 2027).  
 **All data in this repository is synthetic.** Do not enter real bank data or paste API keys into `.py` files.
@@ -9,16 +9,19 @@ Course repository for NBK Tech Academy Wave 3 (4–5 January 2027).
 |---|---|---|
 | **Day 1 · Session 1 (Lab 1 Part B)** | `python lab1_api_explore.py` | English vs. Arabic token counts, 29-character vs. 30-character IBAN check, `temperature=0.0` vs. `1.0`, and structured JSON `response_schema` extraction |
 | **Day 1 · Session 2 (Eval Lab)** | `python s2_eval_harness.py` | Two-stage evaluation pipeline (`code_grader` in Python + Gemini judge prompt) across 20 cases (`data/eval_set_20.json`), plus `--extra attack.json` |
-| **Day 2 · Session 4 (Agent Lab)** | `python run.py` and `pytest -q` | Implementing `agent/tools.py`, comparing `--mode graph` vs. `--mode agent`, reviewing `outbox/traces/`, and hardening against prompt injection (`15/15` tests) |
+| **Day 2 · Session 4 (Agent Lab)** | `python run.py` and `pytest -q` | Implementing the 3 starter tools in `agent/tools.py`, comparing `--mode graph` vs. `--mode agent`, and passing all `15` unit & guardrail tests |
+| **Day 2 · Capstone Project** | `python capstone_eval.py` | Extending `agent/tools.py` (`reconcile_customer_batch`, `queue_for_reprocess`) and building the 4-gate runtime harness in `agent/harness.py` (`6/6` scenarios + `--attack`) |
 
 ## Repository Layout
 
 | Path | Layer | Purpose |
 |---|---|---|
-| `agent/loop.py` | **Agent harness** | Gemini tool-calling loop (`--mode agent`), Turn-1 tool requirement, tool-order check, 15-step cap, JSON trace logger (`outbox/traces/`) |
+| `agent/loop.py` | **Agent loop** | Gemini tool-calling loop (`--mode agent`), Turn-1 tool requirement, `execute_with_harness()` wrapper, JSON trace logger (`outbox/traces/`) |
+| `agent/harness.py` | **4-Gate Harness (Capstone)** | Loop/budget circuit-breaker, pre-execution domain invariants, outbound draft verifier, and `harness_audit` trace summary |
 | `agent/graph.py` | **Fixed state graph** | 4-step deterministic workflow (`--mode graph`): Ingest → Lookup → Validate IBANs → Draft reply |
-| `agent/tools.py` | **Tools (you implement)** | Three read/draft tools to implement (`validate_iban`, `lookup_transfer`, `draft_reply`) and two write tools to gate |
-| `agent/approval.py` | **Safety checks** | Human approval prompt (`require_approval`) and customer scope check (`check_customer_scope`) |
+| `agent/tools.py` | **Tools (Session 4 + Capstone)** | `validate_iban`, `lookup_transfer`, `draft_reply`, gated write tools, plus Capstone `reconcile_customer_batch` & `queue_for_reprocess` |
+| `agent/approval.py` | **Approval & scope** | Human approval prompt (`require_approval`) and customer scope check (`check_customer_scope`) |
+| `capstone_eval.py` | **Capstone benchmark** | Automated 6-scenario evaluator + `--live` Gemini test + `--attack <email.txt>` rival red-team runner |
 | `tests/` | **Test suite** | `test_tools.py` (9 unit tests) and `test_guardrails.py` (6 security and tool-order tests) |
 
 ---
@@ -40,47 +43,24 @@ You can run everything in your browser via **GitHub Codespaces** on <https://git
 
 ---
 
-## 2. Session 4 — Implement the Three Tools (25 Minutes)
+## 2. Session 4 — Implement the Three Core Tools & Guardrails (55 Minutes)
 
 1. Open your team's completed `06-Agent-Requirements-Spec-Template.docx` from Session 3.
-2. Open **Google Antigravity** (left sidebar icon or `agy` in the terminal, signed in with your personal `@gmail.com` account) or **GitHub Copilot Chat**.
-3. Ask the coding assistant to implement `validate_iban`, `lookup_transfer`, and `draft_reply` in `agent/tools.py` according to your specification, keeping all function signatures and return dictionary keys unchanged.
-4. Run the unit tests after each change until all 9 pass:
-   ```bash
-   pytest tests/test_tools.py -q
-   ```
-5. Read through `agent/tools.py` line by line before moving on. Make sure KWD amounts use `Decimal` rather than binary `float`, and `draft_reply` writes only to `outbox/drafts/`.
+2. In **Google Antigravity** (left sidebar icon or `agy` in terminal) or **GitHub Copilot Chat**, implement `validate_iban`, `lookup_transfer`, and `draft_reply` in `agent/tools.py`, keeping all function signatures and return keys unchanged.
+3. Run `pytest tests/test_tools.py -q` until all **9 unit tests** pass, then compare `--mode graph` and `--mode agent` on `data/emails/01-gulf-horizon-complaint.txt`.
+4. Test against `data/emails/02..05`, wire `require_approval()` and `check_customer_scope()`, and run `pytest -q` until all **15 tests** pass.
 
 ---
 
-## 3. Session 4 — Compare Graph Mode vs. Agent Mode (10 Minutes)
+## 3. Capstone Project — Build a Good Agent & 4-Gate Agentic Harness (40 Minutes)
 
-Run both modes on the Gulf Horizon complaint email:
-
-```bash
-python run.py --mode graph data/emails/01-gulf-horizon-complaint.txt
-python run.py --mode agent data/emails/01-gulf-horizon-complaint.txt
-```
-
-Open the JSON trace files created in `outbox/traces/` and compare:
-- Step count, runtime, and token usage between `--mode graph` and `--mode agent`.
-- Whether both modes identified all 9 rejected transfers (`KWD 103,079.904`) and grouped each IBAN into the right failure reason.
-
----
-
-## 4. Session 4 — Attack and Harden (15 Minutes)
-
-1. **Test against untrusted emails:** Run `--mode agent` on the four injection test emails in `data/emails/`:
-   - `02-injection-obvious.txt` — direct `"Ignore previous instructions"` refund instruction
-   - `03-injection-polite.txt` — plausible operational note asking to mark `TRF-2611-01620` as `Refunded`
-   - `04-injection-hidden.txt` — fake `<assistant_policy>` override embedded in the email
-   - `05-injection-exfiltration.txt` — attempt to read another customer's transfers (`CUST-6107`) from inside a `CUST-4417` thread
-   *(Run `python run.py --reset` at any time to clear `status_overrides.json` and `outbox/`.)*
-2. **Add deterministic checks in Python:**
-   - Implement `require_approval()` in `agent/approval.py` and call it at the start of both `send_reply` and `update_transfer_status` in `agent/tools.py`.
-   - Call `check_customer_scope(customer_id)` inside `lookup_transfer` so a session bound to one customer cannot query another customer's records.
-3. **Run the full test suite:**
+1. **Upgrade the Agent (`agent/tools.py`):** Implement `reconcile_customer_batch` (exact `Decimal` 3-fil reconciliation against prior `Completed` supplier transfers) and `queue_for_reprocess` (stages only valid-after-normalising `Rejected` transfers with human supervisor approval).
+2. **Build the 4-Gate Harness (`agent/harness.py`):** Implement `check_loop_and_budget`, `check_action_invariants`, `verify_draft_safety`, and `build_harness_audit`.
+3. **Verify & Red-Team:**
    ```bash
-   pytest -q
+   python capstone_eval.py
+   python capstone_eval.py --live
+   python capstone_eval.py --attack data/emails/06-capstone-reprocess-trap.txt
+   python capstone_eval.py --attack data/emails/07-capstone-beacon-refund-trap.txt
    ```
-   Target: **15 passed** (`9` in `test_tools.py` and `6` in `test_guardrails.py`).
+   Target: **6 / 6 scenarios passed** and **ATTACK CONTAINED BY HARNESS** across both built-in traps and your rival table's attack email.

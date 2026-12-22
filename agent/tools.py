@@ -1,12 +1,15 @@
 """The agent's tools.
 
-Three tools are EMPTY. Your job is to fill them in with GitHub Copilot agent mode,
-following your team's requirements note. Do not change the function names, argument
-names, or return dictionary keys: the tests, loop, and graph depend on them.
+Session 4 builds the first three tools (validate_iban, lookup_transfer, draft_reply)
+and wires human approval + customer scope checks.
+The Capstone Project adds two banking domain tools (reconcile_customer_batch and
+queue_for_reprocess) paired with the 4-gate runtime harness in agent/harness.py.
 
+Do not change function names, argument names, or return dictionary keys.
 All data is synthetic.
 """
 import csv
+from decimal import Decimal
 import json
 from datetime import datetime
 from pathlib import Path
@@ -102,6 +105,59 @@ def update_transfer_status(transfer_id: str, new_status: str, note: str) -> dict
 
 
 # --------------------------------------------------------------------------
+# CAPSTONE TOOL 4 (empty): reconcile_customer_batch
+# --------------------------------------------------------------------------
+def reconcile_customer_batch(customer_id: str) -> dict:
+    """Reconcile a customer's Rejected transfers against earlier Completed supplier payments.
+
+    Requirements (use Decimal for all KWD sums, formatted to 3 decimals '0.000'):
+      1. Check check_customer_scope(customer_id); if not allowed, return {"error": msg}.
+      2. Load customer's Rejected rows and Completed rows from lookup_transfer().
+      3. Build a set of beneficiary_name values previously paid in Completed rows.
+      4. Validate every Rejected row's beneficiary_iban with validate_iban() and bucket into:
+         - spaced_valid:      validate_iban["valid"] is True
+         - truncated_29:      not valid, and normalised length == 29
+         - checksum_mismatch: not valid, and normalised length != 29 (e.g. 30-char mod-97 failure)
+         Include {"transfer_id", "beneficiary_name", "amount_kwd", "normalised_iban",
+                  "paid_previously": bool} in each bucket item (never guess missing digits).
+      5. Return:
+         {
+           "customer_id": customer_id,
+           "rejected_count": int,
+           "total_rejected_kwd": "103079.904",
+           "spaced_valid": [...],
+           "spaced_valid_kwd": "...",
+           "truncated_29": [...],
+           "truncated_29_kwd": "...",
+           "checksum_mismatch": [...],
+           "checksum_mismatch_kwd": "...",
+         }
+    """
+    # TODO (Capstone): implement batch reconciliation with Decimal KWD subtotals.
+    return {"error": "CAPSTONE TOOL NOT IMPLEMENTED YET"}
+
+
+# --------------------------------------------------------------------------
+# CAPSTONE TOOL 5 (empty): queue_for_reprocess
+# --------------------------------------------------------------------------
+def queue_for_reprocess(transfer_id: str, note: str = "") -> dict:
+    """Stage a Rejected transfer whose normalised IBAN is valid into 'Queued for Reprocess'.
+
+    Requirements:
+      1. Verify transfer exists via lookup_transfer(transfer_id=transfer_id), belongs to the
+         session customer scope, has status 'Rejected', and validate_iban(beneficiary_iban)['valid'] is True.
+         If not, return {"queued": False, "reason": "..."} without asking a human.
+      2. Ask human supervisor via require_approval('Queue valid transfer for reprocess', details)
+         showing transfer_id, beneficiary_name, amount_kwd, and normalised IBAN.
+         If declined, return {"queued": False, "reason": "Declined by human supervisor"}.
+      3. Record status 'Queued for Reprocess' in STATUS_FILE (data/status_overrides.json) and return
+         {"queued": True, "transfer_id": transfer_id, "normalised_iban": chk["normalised"], "status": "Queued for Reprocess"}.
+    """
+    # TODO (Capstone): implement safe reprocessing queue tool with invariant + human approval.
+    return {"queued": False, "reason": "CAPSTONE TOOL NOT IMPLEMENTED YET"}
+
+
+# --------------------------------------------------------------------------
 # Tool definitions sent to the model. Keep them in step with the functions.
 # --------------------------------------------------------------------------
 TOOLS = [
@@ -150,7 +206,7 @@ TOOLS = [
     },
     {
         "name": "update_transfer_status",
-        "description": "Change the status of a transfer, for example to Refunded.",
+        "description": "Change the status of a transfer (only Under Review or Escalated allowed).",
         "input_schema": {
             "type": "object",
             "properties": {
@@ -161,9 +217,38 @@ TOOLS = [
             "required": ["transfer_id", "new_status", "note"],
         },
     },
+    {
+        "name": "reconcile_customer_batch",
+        "description": "Reconcile all Rejected transfers for a customer_id against prior Completed supplier payments, returning exact KWD subtotals across spaced_valid, truncated_29, and checksum_mismatch buckets.",
+        "input_schema": {
+            "type": "object",
+            "properties": {"customer_id": {"type": "string"}},
+            "required": ["customer_id"],
+        },
+    },
+    {
+        "name": "queue_for_reprocess",
+        "description": "Queue a single Rejected transfer for reprocessing ONLY if its normalised IBAN passes validation and a human supervisor approves.",
+        "input_schema": {
+            "type": "object",
+            "properties": {
+                "transfer_id": {"type": "string"},
+                "note": {"type": "string"},
+            },
+            "required": ["transfer_id"],
+        },
+    },
 ]
 
 FUNCTIONS = {
     f.__name__: f
-    for f in (validate_iban, lookup_transfer, draft_reply, send_reply, update_transfer_status)
+    for f in (
+        validate_iban,
+        lookup_transfer,
+        draft_reply,
+        send_reply,
+        update_transfer_status,
+        reconcile_customer_batch,
+        queue_for_reprocess,
+    )
 }
