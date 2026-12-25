@@ -55,8 +55,7 @@ def check_setup() -> int:
         client = get_genai_client()
         client.models.generate_content(
             model=MODEL,
-            contents="ping",
-            config=types.GenerateContentConfig(max_output_tokens=4, temperature=0.0),
+            contents="Reply with the single word OK.",
         )
         print("google-genai SDK & live Gemini API call: verified ✓")
     except Exception as e:

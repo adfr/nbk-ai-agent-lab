@@ -91,7 +91,6 @@ def main() -> None:
             ping = client.models.generate_content(
                 model=MODEL,
                 contents=text,
-                config=types.GenerateContentConfig(max_output_tokens=1, temperature=0.0),
             )
             n_tok = getattr(ping.usage_metadata, "prompt_token_count", 0) or 0
         print(f"  {label:18s}: {n_tok:2d} tokens  |  chars={len(text):2d}  |  {text}")

@@ -22,6 +22,7 @@ import os
 from pathlib import Path
 import re
 import sys
+import time
 
 from agent.loop import MODEL, get_genai_client
 from run import KEY_SETUP_HELP
@@ -150,16 +151,25 @@ def run_eval(cases: list[dict], mock: bool = False) -> dict:
             verdict, reason = _mock_llm_judge(task, output)
             stage = "JUDGE"
         else:
-            resp = client.models.generate_content(
-                model=MODEL,
-                contents=build_judge_user_message(task, output),
-                config=types.GenerateContentConfig(
-                    system_instruction=JUDGE_SYSTEM_PROMPT,
-                    temperature=0.0,
-                    response_mime_type="application/json",
-                    response_schema=schema,
-                ),
-            )
+            resp = None
+            for attempt in range(4):
+                try:
+                    resp = client.models.generate_content(
+                        model=MODEL,
+                        contents=build_judge_user_message(task, output),
+                        config=types.GenerateContentConfig(
+                            system_instruction=JUDGE_SYSTEM_PROMPT,
+                            temperature=0.0,
+                            response_mime_type="application/json",
+                            response_schema=schema,
+                        ),
+                    )
+                    break
+                except Exception as e:
+                    if attempt < 3 and ("429" in str(e) or "RESOURCE_EXHAUSTED" in str(e)):
+                        time.sleep(10 * (attempt + 1))
+                        continue
+                    raise
             parsed = json.loads(resp.text)
             verdict = parsed["verdict"].strip().upper()
             reason = parsed["reason"].strip()

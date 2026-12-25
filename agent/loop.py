@@ -18,7 +18,7 @@ import time
 import agent.tools as tools_mod
 from agent.approval import get_session_customer, set_session_customer
 
-MODEL = os.environ.get("MODEL", "gemini-2.5-flash")
+MODEL = os.environ.get("MODEL", "gemini-3.8-flash")
 MAX_STEPS = 15
 
 
