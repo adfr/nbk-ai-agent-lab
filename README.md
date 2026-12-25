@@ -27,15 +27,15 @@ Course repository for NBK Tech Academy Wave 3 (4–5 January 2027).
 
 ## 1. How to Run in GitHub Codespaces or with Google Antigravity CLI (`agy`)
 
-### A. Launch (or Re-open) Your Browser Workspace in GitHub Codespaces
-1. Open **<https://github.com/adfr/nbk-ai-agent-lab>** in Chrome or Edge.
-2. Click the green **`<> Code`** button → **`Codespaces`** tab → **`Create codespace on main`**.
+### A. Fork & Launch (or Re-open) Your Browser Workspace in GitHub Codespaces
+1. Open **<https://github.com/adfr/nbk-ai-agent-lab>** in Chrome or Edge and click **`Fork`** (top-right) → **`Create fork`** so you own `<your-username>/nbk-ai-agent-lab` and can `git commit` / `git push` freely.
+2. On your fork, click the green **`<> Code`** button → **`Codespaces`** tab → **`Create codespace on main`**.
    - *(Tip for later sessions: to re-open this exact same workspace in Session 2 and Day 2 without losing your edits, go to <https://github.com/codespaces> and click your existing Codespace.)*
 3. Wait ~60 seconds while the container automatically installs Python 3.12, `google-genai`, `pytest`, the **Google Antigravity** VS Code extension, and the **`agy` CLI**.
-4. **Set your free `GEMINI_API_KEY`** (created at <https://aistudio.google.com/apikey> with a personal `@gmail.com` account):
-   - Paste it if Codespaces prompts you on startup, **or** run this in the bottom Terminal panel:
+4. **Set your free `GEMINI_API_KEY`** (created at <https://aistudio.google.com/apikey> with a personal `@gmail.com` account — both `AIza...` and Vertex Express `AQ....` keys are auto-detected):
+   - Paste it if Codespaces prompts you on startup, **or** run this in the bottom Terminal panel (**no spaces around `=`**):
      ```bash
-     export GEMINI_API_KEY="AIza..."
+     export GEMINI_API_KEY="your_key_here"
      python run.py --check
      ```
    - *(Offline fallback if venue Wi-Fi drops: pass `--mock` to `lab1_api_explore.py` or `run.py`.)*

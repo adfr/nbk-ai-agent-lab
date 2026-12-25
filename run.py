@@ -14,15 +14,15 @@ import shutil
 import sys
 
 from agent.graph import run_graph
-from agent.loop import MODEL, run_agent
+from agent.loop import MODEL, get_genai_client, run_agent
 import agent.tools as tools_mod
 
 KEY_SETUP_HELP = """
 GEMINI_API_KEY is not set yet! Set it up in 60 seconds (free, no credit card):
   1. Open https://aistudio.google.com/apikey and sign in with your personal @gmail.com account.
-  2. Click 'Create API key' and copy the key (starts with AIza...).
-  3. Set it in your environment (NEVER paste it inside a .py file!):
-       - Inside this terminal:   export GEMINI_API_KEY="AIza..."
+  2. Click 'Create API key' and copy the key (starts with AIza... or Vertex Express AQ....).
+  3. Set it in your environment (NO spaces around '=', and NEVER paste inside a .py file!):
+       - Inside this terminal:   export GEMINI_API_KEY="paste_key_here"
        - Or persist in GitHub:   github.com/settings/codespaces -> New secret -> GEMINI_API_KEY
   (Note: '--mode graph' and '--mock' also work completely offline without any key!)
 """
@@ -43,16 +43,17 @@ def check_setup() -> int:
     print(f"Configured MODEL: {MODEL}")
     agy_bin = shutil.which("agy")
     print(f"Antigravity CLI (agy): {agy_bin or 'not in PATH (use Antigravity sidebar or install via curl -fsSL https://antigravity.google/cli/install.sh | bash)'}")
-    key = os.environ.get("GEMINI_API_KEY", "")
+    key = "".join((os.environ.get("GEMINI_API_KEY") or os.environ.get("GOOGLE_API_KEY") or "").split())
     if not key:
         print(KEY_SETUP_HELP.strip())
         return 1
-    print(f"GEMINI_API_KEY: set ({key[:8]}... length={len(key)}) ✓")
+    backend = "Vertex AI Express Mode (vertexai=True)" if key.startswith("AQ.") else "Google AI Studio"
+    print(f"GEMINI_API_KEY: set ({key[:6]}... length={len(key)}, backend={backend}) ✓")
     try:
-        from google import genai  # noqa: F401
-        print("google-genai SDK: installed ✓")
+        client = get_genai_client()  # noqa: F841
+        print("google-genai SDK: installed & client initialized ✓")
     except Exception as e:
-        print(f"google-genai SDK import error: {e} (run: pip install -r requirements.txt)")
+        print(f"google-genai SDK error: {e} (run: pip install -r requirements.txt)")
         return 1
     return 0
 
@@ -90,7 +91,7 @@ def main() -> None:
     if args.mode == "graph":
         print("\n" + run_graph(task))
     else:
-        if not args.mock and not os.environ.get("GEMINI_API_KEY") and os.environ.get("MOCK_LLM") != "1":
+        if not args.mock and not (os.environ.get("GEMINI_API_KEY") or os.environ.get("GOOGLE_API_KEY")) and os.environ.get("MOCK_LLM") != "1":
             sys.exit(KEY_SETUP_HELP.strip())
         print("\n" + run_agent(task, mock=args.mock))
 

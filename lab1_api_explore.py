@@ -17,7 +17,7 @@ import os
 from pathlib import Path
 import sys
 
-from agent.loop import MODEL
+from agent.loop import MODEL, get_genai_client
 from run import KEY_SETUP_HELP
 
 ROOT = Path(__file__).resolve().parent
@@ -64,13 +64,12 @@ def main() -> None:
         run_mock()
         return
 
-    if not os.environ.get("GEMINI_API_KEY"):
+    if not (os.environ.get("GEMINI_API_KEY") or os.environ.get("GOOGLE_API_KEY")):
         sys.exit(KEY_SETUP_HELP.strip())
 
-    from google import genai
     from google.genai import types
 
-    client = genai.Client()
+    client = get_genai_client()
 
     # ------------------------------------------------------------------
     # Experiment 1: Token counts (English vs Arabic vs KWD) & IBAN trap

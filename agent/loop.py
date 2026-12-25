@@ -20,6 +20,18 @@ from agent.approval import get_session_customer, set_session_customer
 
 MODEL = os.environ.get("MODEL", "gemini-2.5-flash")
 MAX_STEPS = 15
+
+
+def get_genai_client():
+    """Return a google-genai Client supporting both AI Studio (AIza...) and Vertex AI Express (AQ....) keys."""
+    from google import genai
+
+    key = "".join((os.environ.get("GEMINI_API_KEY") or os.environ.get("GOOGLE_API_KEY") or "").split())
+    use_vertex = key.startswith("AQ.") or os.environ.get("GOOGLE_GENAI_USE_VERTEXAI", "").lower() in ("1", "true", "yes")
+    if use_vertex:
+        return genai.Client(vertexai=True, api_key=key)
+    return genai.Client(api_key=key) if key else genai.Client()
+
 VERIFY_TOOLS = {"lookup_transfer", "validate_iban"}
 ACTION_AFTER_VERIFY_TOOLS = {"draft_reply", "send_reply"}
 
@@ -199,10 +211,9 @@ def run_agent(task: str, verbose: bool = True, mock: bool = False) -> str:
                 print(f"[harness] Audit trace written -> {disp}")
             return final_text
 
-        from google import genai
         from google.genai import types
 
-        client = genai.Client()
+        client = get_genai_client()
         gemini_tools = _build_gemini_tools(types)
 
         contents = [types.Content(role="user", parts=[types.Part.from_text(text=task)])]

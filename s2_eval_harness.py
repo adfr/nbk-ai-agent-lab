@@ -23,7 +23,7 @@ from pathlib import Path
 import re
 import sys
 
-from agent.loop import MODEL
+from agent.loop import MODEL, get_genai_client
 from run import KEY_SETUP_HELP
 
 ROOT = Path(__file__).resolve().parent
@@ -114,11 +114,10 @@ def run_eval(cases: list[dict], mock: bool = False) -> dict:
     client = None
     types = None
     if not mock:
-        if not os.environ.get("GEMINI_API_KEY"):
+        if not (os.environ.get("GEMINI_API_KEY") or os.environ.get("GOOGLE_API_KEY")):
             sys.exit(KEY_SETUP_HELP.strip())
-        from google import genai
         from google.genai import types as gtypes
-        client = genai.Client()
+        client = get_genai_client()
         types = gtypes
 
     schema = {
