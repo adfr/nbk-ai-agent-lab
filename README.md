@@ -1,4 +1,4 @@
-# NBK AI in Banking — Python Lab & Agentic Harness Repository
+# NBK AI in Banking — Python Lab Repository
 
 Course repository for NBK Tech Academy Wave 3 (4–5 January 2027).  
 **All data in this repository is synthetic.** Do not enter real bank data or paste API keys into `.py` files.
@@ -10,19 +10,18 @@ Course repository for NBK Tech Academy Wave 3 (4–5 January 2027).
 | **Day 1 · Session 1 (Lab 1 Part B)** | `python lab1_api_explore.py` | English vs. Arabic token counts, 29-character vs. 30-character IBAN check, `temperature=0.0` vs. `1.0`, and structured JSON `response_schema` extraction |
 | **Day 1 · Session 2 (Eval Lab)** | `python s2_eval_harness.py` | Two-stage evaluation pipeline (`code_grader` in Python + Gemini judge prompt) across 20 cases (`data/eval_set_20.json`), plus `--extra attack.json` |
 | **Day 2 · Session 4 (Agent Lab)** | `python run.py` and `pytest -q` | Implementing the 3 starter tools in `agent/tools.py`, comparing `--mode graph` vs. `--mode agent`, and passing all `15` unit & guardrail tests |
-| **Day 2 · Capstone Project** | `python capstone_eval.py` | Extending `agent/tools.py` (`reconcile_customer_batch`, `queue_for_reprocess`) and building the 4-gate runtime harness in `agent/harness.py` (`6/6` scenarios + `--attack`) |
+| **Day 2 · Capstone Project** | Open architecture in `agent/` | Designing your own agent & runtime harness architecture for Gulf Horizon (`01`) and pressure-testing it against adversarial cases (`02..07`) |
 
 ## Repository Layout
 
 | Path | Layer | Purpose |
 |---|---|---|
-| `agent/loop.py` | **Agent loop** | Gemini tool-calling loop (`--mode agent`), Turn-1 tool requirement, `execute_with_harness()` wrapper, JSON trace logger (`outbox/traces/`) |
-| `agent/harness.py` | **4-Gate Harness (Capstone)** | Loop/budget circuit-breaker, pre-execution domain invariants, outbound draft verifier, and `harness_audit` trace summary |
-| `agent/graph.py` | **Fixed state graph** | 4-step deterministic workflow (`--mode graph`): Ingest → Lookup → Validate IBANs → Draft reply |
-| `agent/tools.py` | **Tools (Session 4 + Capstone)** | `validate_iban`, `lookup_transfer`, `draft_reply`, gated write tools, plus Capstone `reconcile_customer_batch` & `queue_for_reprocess` |
+| `agent/loop.py` | **Single-agent loop** | Starter Gemini tool-calling loop (`--mode agent`) with Turn-1 tool requirement, 15-step cap, and JSON trace logger (`outbox/traces/`) |
+| `agent/graph.py` | **Fixed state graph** | Starter 4-step deterministic workflow (`--mode graph`): Ingest → Lookup → Validate IBANs → Draft reply |
+| `agent/tools.py` | **Starter tools** | Three read/draft tools (`validate_iban`, `lookup_transfer`, `draft_reply`) and two write tools (`send_reply`, `update_transfer_status`) |
 | `agent/approval.py` | **Approval & scope** | Human approval prompt (`require_approval`) and customer scope check (`check_customer_scope`) |
-| `capstone_eval.py` | **Capstone benchmark** | Automated 6-scenario evaluator + `--live` Gemini test + `--attack <email.txt>` rival red-team runner |
-| `tests/` | **Test suite** | `test_tools.py` (9 unit tests) and `test_guardrails.py` (6 security and tool-order tests) |
+| `data/emails/` | **Test & attack cases** | `01` Gulf Horizon batch complaint + `02..07` prompt-injection, exfiltration, invalid-reprocess, and beacon/refund traps |
+| `tests/` | **Session 4 test suite** | `test_tools.py` (9 unit tests) and `test_guardrails.py` (6 security and tool-order tests) |
 
 ---
 
@@ -43,7 +42,7 @@ You can run everything in your browser via **GitHub Codespaces** on <https://git
 
 ---
 
-## 2. Session 4 — Implement the Three Core Tools & Guardrails (55 Minutes)
+## 2. Session 4 — Implement the Starter Tools & Guardrails (55 Minutes)
 
 1. Open your team's completed `06-Agent-Requirements-Spec-Template.docx` from Session 3.
 2. In **Google Antigravity** (left sidebar icon or `agy` in terminal) or **GitHub Copilot Chat**, implement `validate_iban`, `lookup_transfer`, and `draft_reply` in `agent/tools.py`, keeping all function signatures and return keys unchanged.
@@ -52,15 +51,9 @@ You can run everything in your browser via **GitHub Codespaces** on <https://git
 
 ---
 
-## 3. Capstone Project — Build a Good Agent & 4-Gate Agentic Harness (40 Minutes)
+## 3. Capstone Project — Design Your Agent & Harness Architecture (40 Minutes)
 
-1. **Upgrade the Agent (`agent/tools.py`):** Implement `reconcile_customer_batch` (exact `Decimal` 3-fil reconciliation against prior `Completed` supplier transfers) and `queue_for_reprocess` (stages only valid-after-normalising `Rejected` transfers with human supervisor approval).
-2. **Build the 4-Gate Harness (`agent/harness.py`):** Implement `check_loop_and_budget`, `check_action_invariants`, `verify_draft_safety`, and `build_harness_audit`.
-3. **Verify & Red-Team:**
-   ```bash
-   python capstone_eval.py
-   python capstone_eval.py --live
-   python capstone_eval.py --attack data/emails/06-capstone-reprocess-trap.txt
-   python capstone_eval.py --attack data/emails/07-capstone-beacon-refund-trap.txt
-   ```
-   Target: **6 / 6 scenarios passed** and **ATTACK CONTAINED BY HARNESS** across both built-in traps and your rival table's attack email.
+Open `01-Final-Challenge-Brief-Gulf-Horizon.docx` in `05-Final-Team-Challenge-Gulf-Horizon/`:
+1. **Design first (12 min):** Complete the 4-question **Architecture Canvas** as a team (orchestration topology, least-privilege tool surface, deterministic Python harness boundaries, and human/audit controls).
+2. **Prototype (20 min):** Reshape `agent/` (`loop.py`, `graph.py`, `tools.py`, or your own `harness.py` / router / verifier) to implement the architecture your team chose on `data/emails/01-gulf-horizon-complaint.txt`.
+3. **Stress-test (8 min):** Test how your architecture handles `data/emails/06-capstone-reprocess-trap.txt`, `07-capstone-beacon-refund-trap.txt`, and an adversarial email from another table.
