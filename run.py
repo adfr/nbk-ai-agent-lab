@@ -40,8 +40,12 @@ def reset_state() -> None:
 def check_setup() -> int:
     print(f"Python: {sys.version.split()[0]}")
     print(f"Configured MODEL: {MODEL}")
+    agy_cfg = Path.home() / ".gemini" / "antigravity-cli" / "settings.json"
+    if not agy_cfg.exists():
+        agy_cfg.parent.mkdir(parents=True, exist_ok=True)
+        agy_cfg.write_text('{\n  "modelProvider": "gemini"\n}\n')
     agy_bin = shutil.which("agy")
-    print(f"Antigravity CLI (agy): {agy_bin or 'not in PATH (use Antigravity sidebar or install via curl -fsSL https://antigravity.google/cli/install.sh | bash)'}")
+    print(f"Antigravity CLI (agy): {agy_bin or 'not in PATH (install via curl -fsSL https://antigravity.google/cli/install.sh | bash)'} (modelProvider=gemini ✓)")
     key = "".join((os.environ.get("GEMINI_API_KEY") or os.environ.get("GOOGLE_API_KEY") or "").split())
     if not key:
         print(KEY_SETUP_HELP.strip())

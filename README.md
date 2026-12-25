@@ -40,23 +40,19 @@ Course repository for NBK Tech Academy Wave 3 (4–5 January 2027).
      ```
    - *(Offline fallback if venue Wi-Fi drops: pass `--mock` to `lab1_api_explore.py`, `s2_eval_harness.py`, or `run.py`.)*
 
-### B. How to Use Your Coding Agent (Codespaces Sidebar OR Google `agy` CLI)
-Inside your Codespace (or locally on your laptop), you can drive **Google Antigravity** two ways:
+### B. How to Use Your Coding Agent (`agy` CLI or GitHub Copilot Chat — Zero Google Sign-In Required)
+Inside your Codespace, `.devcontainer` (and `python run.py --check`) automatically configures `~/.gemini/antigravity-cli/settings.json` with `"modelProvider": "gemini"` so **`agy` authenticates directly with your exported `GEMINI_API_KEY`** and skips any Google sign-in screen:
 
-1. **In the VS Code / Codespaces Sidebar (GUI):**
-   - Click the **Google Antigravity** icon on the left Activity Bar (or use **GitHub Copilot Chat**).
-   - Click **Continue with Google** and sign in with your personal `@gmail.com` account (free tier).
-   - Paste your prompt or specification in the Agent panel, review the red/green diff in the editor, and accept changes.
-
-2. **Using the Google Antigravity CLI (`agy`) in the Terminal:**
-   - Inside Codespaces, `agy` is pre-installed (`agy --version`).
+1. **Google Antigravity CLI (`agy`) in the Terminal (Primary):**
    - Start the CLI from the repository folder:
      ```bash
      agy
      ```
-   - On first run, follow the prompt to sign in with **Continue with Google** (`@gmail.com`) — or configure your `GEMINI_API_KEY` under **Settings > Models > API Keys** (`~/.gemini/antigravity-cli/settings.json`).
-   - Type your task directly (for example: *"Read agent/tools.py and tests/test_tools.py, then implement validate_iban, lookup_transfer, and draft_reply according to this spec..."*).
-   - Useful commands inside `agy`: `/help` (commands), `/usage` (check free plan quota), `/exit` or `Ctrl+D` twice (return to bash to run `pytest -q`).
+   - It opens straight to the main prompt (header shows **Gemini API key**). Type your task directly (for example: *"Read agent/tools.py and tests/test_tools.py, then implement validate_iban, lookup_transfer, and draft_reply according to this spec..."*).
+   - Useful commands inside `agy`: `/help` (commands) and `/exit` or `Ctrl+D` twice (return to bash to run `pytest -q`).
+
+2. **GitHub Copilot Chat in the Left Sidebar (Optional GUI Alternative):**
+   - Pre-installed and signed in via your GitHub account.
 
 ### C. Optional: Running Locally on Your Laptop Instead of Codespaces
 If you prefer your own terminal over GitHub Codespaces (requires Python 3.10+):
