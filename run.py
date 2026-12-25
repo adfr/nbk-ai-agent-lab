@@ -50,10 +50,17 @@ def check_setup() -> int:
     backend = "Vertex AI Express Mode (vertexai=True)" if key.startswith("AQ.") else "Google AI Studio"
     print(f"GEMINI_API_KEY: set ({key[:6]}... length={len(key)}, backend={backend}) ✓")
     try:
-        client = get_genai_client()  # noqa: F841
-        print("google-genai SDK: installed & client initialized ✓")
+        from google.genai import types
+
+        client = get_genai_client()
+        client.models.generate_content(
+            model=MODEL,
+            contents="ping",
+            config=types.GenerateContentConfig(max_output_tokens=4, temperature=0.0),
+        )
+        print("google-genai SDK & live Gemini API call: verified ✓")
     except Exception as e:
-        print(f"google-genai SDK error: {e} (run: pip install -r requirements.txt)")
+        print(f"Gemini API check error: {e}")
         return 1
     return 0
 

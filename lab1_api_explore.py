@@ -83,8 +83,18 @@ def main() -> None:
         ("KWD amount & IBAN", f"Total KWD 103,079.904 -> {IBAN_TRUNCATED}"),
     ]
     for label, text in samples:
-        ct = client.models.count_tokens(model=MODEL, contents=text)
-        print(f"  {label:18s}: {ct.total_tokens:2d} tokens  |  chars={len(text):2d}  |  {text}")
+        try:
+            n_tok = client.models.count_tokens(model=MODEL, contents=text).total_tokens
+        except Exception:
+            # Vertex AI Express Mode (AQ.... keys) blocks PredictionService.CountTokens;
+            # fall back to exact prompt_token_count returned by GenerateContent usage_metadata.
+            ping = client.models.generate_content(
+                model=MODEL,
+                contents=text,
+                config=types.GenerateContentConfig(max_output_tokens=1, temperature=0.0),
+            )
+            n_tok = getattr(ping.usage_metadata, "prompt_token_count", 0) or 0
+        print(f"  {label:18s}: {n_tok:2d} tokens  |  chars={len(text):2d}  |  {text}")
 
     iban_prompt = (
         "Without writing or running code, state the exact character count (excluding spaces) "
