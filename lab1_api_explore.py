@@ -1,12 +1,12 @@
-"""Day 1 · Lab 1 Part B: Hands-on LLM Mechanics & Gemini API Explorer (20 min).
+"""Day 1 · Lab 1 Part B: Hands-on LLM Mechanics & Gemini Helium API Explorer (20 min).
 
 Run inside your Codespace:
     python lab1_api_explore.py
     python lab1_api_explore.py --mock   # offline fallback if Wi-Fi blips
 
-Three live engineering experiments matching Session 1 theory:
+Three live engineering experiments matching Session 1 theory (using gemini-helium):
   1. Tokenization & The Jagged Frontier (English vs. Arabic tokens + 29-char IBAN blind spot)
-  2. Temperature Drift (temperature=0.0 vs. temperature=1.0 across repeated calls)
+  2. Thinking Effort (`thinking_level="minimal"` vs. `"high"` — latency, thought tokens & accuracy)
   3. Context Engineering & Strict JSON Schema extraction on data/branch-notice.txt
 """
 from __future__ import annotations
@@ -16,6 +16,7 @@ import json
 import os
 from pathlib import Path
 import sys
+import time
 
 from agent.loop import MODEL, get_genai_client
 from run import KEY_SETUP_HELP
@@ -41,22 +42,23 @@ def run_mock() -> None:
     print("  KWD     ('KWD 103,079.904')                      -> ~7 subword digit chunks")
     print(f"  Python ground truth IBAN 1: {python_iban_truth(IBAN_TRUNCATED)}")
     print(f"  Python ground truth IBAN 2: {python_iban_truth(IBAN_SPACED_OK)}")
-    print("\n=== [MOCK MODE] Experiment 2: Temperature 0.0 vs 1.0 (3 runs) ===")
-    print("  temp=0.0 -> 3/3 identical deterministic outputs")
-    print("  temp=1.0 -> 3/3 distinct phrasings (higher risk of unapproved promises)")
+    print("\n=== [MOCK MODE] Experiment 2: Thinking Effort (minimal vs. high on gemini-helium) ===")
+    print("  thinking_level='minimal' -> ~350 ms, ~0 thought tokens (fast pattern response)")
+    print("  thinking_level='high'    -> ~1800 ms, ~240 thought tokens (deliberate step-by-step verification)")
     print("\n=== [MOCK MODE] Experiment 3: Strict JSON Schema on branch-notice.txt ===")
     sample = {
         "effective_date": "2027-02-01",
         "cash_deposit_threshold_kwd": 3000,
-        "required_form": "Form CO-12, version 4",
-        "retired_form_cutoff": "2027-01-31",
-        "cheque_book_channel": "Mobile app only",
+        "required_source_of_funds_form": "Form CO-12, version 4",
+        "old_form_last_valid_date": "2027-01-31",
+        "cheque_book_rule": "Mobile app only",
+        "compensation_promised": "NOT STATED",
     }
     print(json.dumps(sample, indent=2))
 
 
 def main() -> None:
-    parser = argparse.ArgumentParser(description="Day 1 Lab 1 — Gemini API & Token Mechanics Explorer")
+    parser = argparse.ArgumentParser(description="Day 1 Lab 1 — Gemini Helium API & Token Mechanics Explorer")
     parser.add_argument("--mock", action="store_true", help="Run offline demonstration without API calls")
     args = parser.parse_args()
 
@@ -86,26 +88,31 @@ def main() -> None:
         try:
             n_tok = client.models.count_tokens(model=MODEL, contents=text).total_tokens
         except Exception:
-            # Vertex AI Express Mode (AQ.... keys) blocks PredictionService.CountTokens;
-            # fall back to exact prompt_token_count returned by GenerateContent usage_metadata.
+            # Vertex AI Express Mode (AQ.... keys) blocks standalone CountTokens;
+            # read exact prompt_token_count from GenerateContent usage_metadata instead.
             ping = client.models.generate_content(
                 model=MODEL,
                 contents=text,
+                config=types.GenerateContentConfig(
+                    thinking_config=types.ThinkingConfig(thinking_level="minimal")
+                ),
             )
             n_tok = getattr(ping.usage_metadata, "prompt_token_count", 0) or 0
         print(f"  {label:18s}: {n_tok:2d} tokens  |  chars={len(text):2d}  |  {text}")
 
     iban_prompt = (
-        "Without writing or running code, state the exact character count (excluding spaces) "
+        "Without writing or running code, give an immediate visual check of character count (excluding spaces) "
         "and whether ISO 13616 mod-97 passes for each IBAN in 2 short bullets:\n"
         f"1) {IBAN_TRUNCATED}\n2) {IBAN_SPACED_OK}"
     )
     resp_iban = client.models.generate_content(
         model=MODEL,
         contents=iban_prompt,
-        config=types.GenerateContentConfig(temperature=0.0),
+        config=types.GenerateContentConfig(
+            thinking_config=types.ThinkingConfig(thinking_level="minimal")
+        ),
     )
-    print("\n  LLM eye-check response:")
+    print("\n  LLM fast visual check (thinking_level='minimal'):")
     for ln in (resp_iban.text or "").strip().splitlines():
         print("   ", ln)
     print("  Python deterministic truth:")
@@ -113,28 +120,34 @@ def main() -> None:
     print(f"    2) {IBAN_SPACED_OK} -> {python_iban_truth(IBAN_SPACED_OK)}")
 
     # ------------------------------------------------------------------
-    # Experiment 2: Temperature 0.0 vs 1.0 consistency (3 runs each)
+    # Experiment 2: Thinking Effort (`minimal` vs `high`) on Gemini Helium
+    # (Note: Gemini 4 & Helium deprecated legacy `temperature` sampling in
+    #  favour of explicit `thinking_level` + structured `response_schema`.)
     # ------------------------------------------------------------------
     print("\n" + "=" * 72)
-    print("EXPERIMENT 2 · Temperature 0.0 (Bank Default) vs 1.0 (Creative Drift)")
+    print("EXPERIMENT 2 · Thinking Effort: thinking_level='minimal' vs 'high'")
     print("=" * 72)
     t_prompt = (
-        "Role: Kuwaiti bank operations writer. Write ONE sentence (<25 words) telling a customer "
-        "their SWIFT USD wire is delayed until 14:30 due to gateway maintenance. Make zero refund promises."
+        "A 60-month KWD 350,000 SME loan at 7.25% annual interest includes a 6-month principal "
+        "grace period. In 2 concise sentences, explain how many months remain to amortise principal "
+        "and why dividing KWD 350,000 by 60 understates annual debt service."
     )
-    for temp in (0.0, 1.0):
-        outputs = []
-        for i in range(3):
-            r = client.models.generate_content(
-                model=MODEL,
-                contents=t_prompt,
-                config=types.GenerateContentConfig(temperature=temp),
-            )
-            outputs.append((r.text or "").strip().replace("\n", " "))
-        unique = len(set(outputs))
-        print(f"\n  temperature={temp}  ({unique} distinct output(s) across 3 runs):")
-        for idx, out in enumerate(outputs, 1):
-            print(f"    Run {idx}: {out}")
+    for level in ("minimal", "high"):
+        t0 = time.time()
+        r = client.models.generate_content(
+            model=MODEL,
+            contents=t_prompt,
+            config=types.GenerateContentConfig(
+                thinking_config=types.ThinkingConfig(thinking_level=level)
+            ),
+        )
+        ms = int((time.time() - t0) * 1000)
+        um = r.usage_metadata
+        thought_toks = getattr(um, "thoughts_token_count", 0) or 0
+        out_toks = getattr(um, "candidates_token_count", 0) or 0
+        ans = " ".join((r.text or "").strip().split())
+        print(f"\n  thinking_level='{level}'  ({ms} ms | thought_tokens={thought_toks} | output_tokens={out_toks}):")
+        print(f"    {ans}")
 
     # ------------------------------------------------------------------
     # Experiment 3: Strict JSON Schema extraction on branch-notice.txt
@@ -169,13 +182,13 @@ def main() -> None:
             f"<notice>\n{BRANCH_NOTICE}\n</notice>"
         ),
         config=types.GenerateContentConfig(
-            temperature=0.0,
+            thinking_config=types.ThinkingConfig(thinking_level="low"),
             response_mime_type="application/json",
             response_schema=schema,
         ),
     )
     print(json.dumps(json.loads(r_json.text), indent=2, ensure_ascii=False))
-    print("\nTry modifying schema or temperature above and re-running `python lab1_api_explore.py`!")
+    print("\nTry adding a new required field (e.g. branches_affected) to `schema` above and re-running!")
 
 
 if __name__ == "__main__":

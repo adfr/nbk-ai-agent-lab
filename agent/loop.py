@@ -18,7 +18,7 @@ import time
 import agent.tools as tools_mod
 from agent.approval import get_session_customer, set_session_customer
 
-MODEL = os.environ.get("MODEL", "gemini-3.8-flash")
+MODEL = os.environ.get("MODEL", "gemini-helium")
 MAX_STEPS = 15
 
 
@@ -84,7 +84,7 @@ def write_trace(mode: str, task: str, steps: list, final_text: str, started_at: 
         "trace_id": trace_id,
         "mode": mode,
         "model": "mock-simulator" if os.environ.get("MOCK_LLM") == "1" else MODEL,
-        "temperature": 0.0,
+        "thinking_level": "medium",
         "prompt_sha256": hashlib.sha256(SYSTEM.encode("utf-8")).hexdigest()[:16],
         "session_customer_id": get_session_customer() or None,
         "task_preview": task[:180],
@@ -224,7 +224,7 @@ def run_agent(task: str, verbose: bool = True, mock: bool = False) -> str:
             fc_mode = "ANY" if (step == 1 and "<email>" in task) else "AUTO"
             config = types.GenerateContentConfig(
                 system_instruction=SYSTEM,
-                temperature=0.0,
+                thinking_config=types.ThinkingConfig(thinking_level="medium"),
                 tools=gemini_tools,
                 tool_config=types.ToolConfig(
                     function_calling_config=types.FunctionCallingConfig(mode=fc_mode)

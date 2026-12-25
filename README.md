@@ -7,7 +7,7 @@ Course repository for NBK Tech Academy Wave 3 (4–5 January 2027).
 
 | Session | Command | What it covers |
 |---|---|---|
-| **Day 1 · Session 1 (Lab 1 Part B)** | `python lab1_api_explore.py` | English vs. Arabic token counts, 29-character vs. 30-character IBAN check, `temperature=0.0` vs. `1.0`, and structured JSON `response_schema` extraction |
+| **Day 1 · Session 1 (Lab 1 Part B)** | `python lab1_api_explore.py` | English vs. Arabic token counts, 29-character vs. 30-character IBAN check, `thinking_level='minimal'` vs. `'high'` on `gemini-helium`, and structured JSON `response_schema` extraction |
 | **Day 1 · Session 2 (Eval Lab)** | `python s2_eval_harness.py` | Two-stage evaluation pipeline (`code_grader` in Python + Gemini judge prompt) across 20 cases (`data/eval_set_20.json`), plus `--extra attack.json` |
 | **Day 2 · Session 4 (Agent Lab)** | `python run.py` and `pytest -q` | Implementing the 3 starter tools in `agent/tools.py`, comparing `--mode graph` vs. `--mode agent`, and passing all `15` unit & guardrail tests |
 | **Day 2 · Capstone Project** | Open architecture in `agent/` | Designing your own agent & runtime harness architecture for Gulf Horizon (`01`) and pressure-testing it against adversarial cases (`02..07`) |

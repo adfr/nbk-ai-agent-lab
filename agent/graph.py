@@ -97,7 +97,8 @@ def run_graph(task: str, verbose: bool = True) -> str:
         )
         trace_path = write_trace("graph", task, steps, summary, started)
         if verbose:
-            print(f"[harness] Audit trace written -> {trace_path.relative_to(tools_mod.ROOT)}")
+            disp = trace_path.relative_to(tools_mod.ROOT) if trace_path.is_relative_to(tools_mod.ROOT) else trace_path
+            print(f"[harness] Audit trace written -> {disp}")
         return summary
     finally:
         set_session_customer("")

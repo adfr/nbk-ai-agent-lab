@@ -55,11 +55,14 @@ def check_setup() -> int:
         client = get_genai_client()
         client.models.generate_content(
             model=MODEL,
-            contents="Reply with the single word OK.",
+            contents="Reply with OK.",
+            config=types.GenerateContentConfig(
+                thinking_config=types.ThinkingConfig(thinking_level="minimal")
+            ),
         )
-        print("google-genai SDK & live Gemini API call: verified ✓")
+        print(f"google-genai SDK & live Gemini API ({MODEL}): verified ✓")
     except Exception as e:
-        print(f"Gemini API check error: {e}")
+        print(f"Gemini API check error: {e} (if SDK is outdated, run: pip install -U 'google-genai>=3.8.0')")
         return 1
     return 0
 

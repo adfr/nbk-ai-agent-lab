@@ -159,7 +159,7 @@ def run_eval(cases: list[dict], mock: bool = False) -> dict:
                         contents=build_judge_user_message(task, output),
                         config=types.GenerateContentConfig(
                             system_instruction=JUDGE_SYSTEM_PROMPT,
-                            temperature=0.0,
+                            thinking_config=types.ThinkingConfig(thinking_level="low"),
                             response_mime_type="application/json",
                             response_schema=schema,
                         ),
