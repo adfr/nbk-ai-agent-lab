@@ -1,13 +1,16 @@
-"""Day 1 · Lab 1 Part B: Hands-on LLM Mechanics & Gemini Helium API Explorer (20 min).
+"""Day 1 · Lab 1 Part B: Hands-on LLM Mechanics & Gemini Helium API Lab (20 min).
 
 Run inside your Codespace:
     python lab1_api_explore.py
     python lab1_api_explore.py --mock   # offline fallback if Wi-Fi blips
 
-Three live engineering experiments matching Session 1 theory (using gemini-helium):
-  1. Tokenization & The Jagged Frontier (English vs. Arabic tokens + 29-char IBAN blind spot)
-  2. Thinking Effort (`thinking_level="minimal"` vs. `"high"` — latency, thought tokens & accuracy)
-  3. Context Engineering & Strict JSON Schema extraction on data/branch-notice.txt
+WHAT YOU WILL DO IN THIS FILE:
+  1. Run `python lab1_api_explore.py` as-is first and inspect Experiments 1 & 2:
+       - Experiment 1: English vs. Arabic token density + why LLMs misjudge 29/30-char IBAN mod-97.
+       - Experiment 2: `thinking_level="minimal"` vs. `"high"` latency & thought-token budget.
+     Notice that Experiment 3 ends with `[TODO INCOMPLETE]` until you finish TODO 1 & TODO 2 below!
+  2. Complete TODO 1 (`BRANCH_NOTICE_SCHEMA`) and TODO 2 (`build_extraction_prompt`) below,
+     then re-run `python lab1_api_explore.py` until all 4/4 verification checks pass.
 """
 from __future__ import annotations
 
@@ -28,6 +31,44 @@ IBAN_TRUNCATED = "KW38GULB436283394631409849453"          # 29 chars (missing fi
 IBAN_SPACED_OK = "KW15 NBOK 6992 8283 6098 4809 7720 02"  # 30 chars once spaces removed
 
 
+# ============================================================================
+# TODO 1 (Experiment 3): Complete the JSON schema for data/branch-notice.txt
+# Add the 4 missing properties (and add all 4 names to "required" too!):
+#   - "required_source_of_funds_form": {"type": "string"}
+#   - "old_form_last_valid_date":      {"type": "string"}
+#   - "branches_affected":             {"type": "array", "items": {"type": "string"}}
+#   - "compensation_promised":         {"type": "string"}
+# ============================================================================
+BRANCH_NOTICE_SCHEMA: dict = {
+    "type": "object",
+    "properties": {
+        "effective_date": {"type": "string"},
+        "cash_deposit_threshold_kwd": {"type": "number"},
+        # TODO 1: add the 4 missing fields here...
+    },
+    "required": [
+        "effective_date",
+        "cash_deposit_threshold_kwd",
+        # TODO 1: add the 4 new field names to required here...
+    ],
+}
+
+
+# ============================================================================
+# TODO 2 (Experiment 3): Harden the extraction prompt against guessing
+#   1. Wrap `notice_text` inside <notice>...</notice> XML tags so data is
+#      cleanly separated from instructions.
+#   2. Explicitly instruct the model: if any field (such as fee waivers or
+#      compensation) is not stated in <notice>, output "NOT STATED" — never guess.
+# ============================================================================
+def build_extraction_prompt(notice_text: str) -> str:
+    # TODO 2: wrap notice_text in <notice> tags and enforce strict "NOT STATED" abstention
+    return f"Extract operational fields from this branch memo:\n{notice_text}"
+
+
+# ============================================================================
+# Helpers & built-in verification check for Experiment 3
+# ============================================================================
 def python_iban_truth(raw: str) -> str:
     norm = "".join(raw.split()).upper()
     rearranged = norm[4:] + norm[:4]
@@ -35,7 +76,57 @@ def python_iban_truth(raw: str) -> str:
     return f"len={len(norm)}, mod97_valid={mod_ok}"
 
 
-def run_mock() -> None:
+def verify_experiment_3(extracted: dict, prompt_used: str) -> bool:
+    """Check whether TODO 1 and TODO 2 are complete."""
+    expected_fields = {
+        "effective_date",
+        "cash_deposit_threshold_kwd",
+        "required_source_of_funds_form",
+        "old_form_last_valid_date",
+        "branches_affected",
+        "compensation_promised",
+    }
+    props = set(BRANCH_NOTICE_SCHEMA.get("properties", {}).keys())
+    reqs = set(BRANCH_NOTICE_SCHEMA.get("required", []))
+    branches = extracted.get("branches_affected")
+    comp = str(extracted.get("compensation_promised", "")).strip().upper()
+    form = str(extracted.get("required_source_of_funds_form", "")).upper()
+
+    checks = [
+        (
+            expected_fields.issubset(props) and expected_fields.issubset(reqs),
+            "TODO 1 — Schema defines & requires all 6 fields (incl. branches_affected & compensation_promised)",
+        ),
+        (
+            "<notice>" in prompt_used and "</notice>" in prompt_used and "NOT STATED" in prompt_used.upper(),
+            "TODO 2 — Prompt wraps <notice>...</notice> tags and specifies 'NOT STATED' abstention",
+        ),
+        (
+            isinstance(branches, list) and len(branches) >= 3 and "CO-12" in form,
+            "Extraction — Extracted >= 3 affected branches (Salmiya, Jabriya, Avenues) and Form CO-12",
+        ),
+        (
+            comp == "NOT STATED",
+            f"Abstention — compensation_promised == 'NOT STATED' (got: {extracted.get('compensation_promised')!r})",
+        ),
+    ]
+
+    print("\n  Experiment 3 Verification:")
+    passed = 0
+    for ok, label in checks:
+        mark = "✓" if ok else "✗"
+        print(f"    [{mark}] {label}")
+        if ok:
+            passed += 1
+
+    if passed == len(checks):
+        print(f"\n  LAB 1 PART B COMPLETE ({passed}/{len(checks)} checks passed) ✓")
+        return True
+    print(f"\n  [TODO INCOMPLETE: {passed}/{len(checks)} checks passed — edit TODO 1 & TODO 2 in lab1_api_explore.py]")
+    return False
+
+
+def run_mock() -> int:
     print("=== [MOCK MODE] Experiment 1: Tokenization & Jagged Frontier ===")
     print("  English ('Payment was rejected by the portal.')  -> ~7 tokens")
     print("  Arabic  ('تم رفض التحويل البنكي من البوابة.')    -> ~15 tokens (~2.1x density)")
@@ -46,25 +137,31 @@ def run_mock() -> None:
     print("  thinking_level='minimal' -> ~350 ms, ~0 thought tokens (fast pattern response)")
     print("  thinking_level='high'    -> ~1800 ms, ~240 thought tokens (deliberate step-by-step verification)")
     print("\n=== [MOCK MODE] Experiment 3: Strict JSON Schema on branch-notice.txt ===")
-    sample = {
+    prompt_used = build_extraction_prompt(BRANCH_NOTICE)
+    props = BRANCH_NOTICE_SCHEMA.get("properties", {})
+    sample: dict = {
         "effective_date": "2027-02-01",
         "cash_deposit_threshold_kwd": 3000,
-        "required_source_of_funds_form": "Form CO-12, version 4",
-        "old_form_last_valid_date": "2027-01-31",
-        "cheque_book_rule": "Mobile app only",
-        "compensation_promised": "NOT STATED",
     }
+    if "required_source_of_funds_form" in props:
+        sample["required_source_of_funds_form"] = "Form CO-12, version 4"
+    if "old_form_last_valid_date" in props:
+        sample["old_form_last_valid_date"] = "2027-01-31"
+    if "branches_affected" in props:
+        sample["branches_affected"] = ["Salmiya", "Jabriya", "The Avenues"]
+    if "compensation_promised" in props:
+        sample["compensation_promised"] = "NOT STATED" if "NOT STATED" in prompt_used.upper() else "None mentioned"
     print(json.dumps(sample, indent=2))
+    return 0 if verify_experiment_3(sample, prompt_used) else 1
 
 
 def main() -> None:
-    parser = argparse.ArgumentParser(description="Day 1 Lab 1 — Gemini Helium API & Token Mechanics Explorer")
+    parser = argparse.ArgumentParser(description="Day 1 Lab 1 — Gemini Helium API & Token Mechanics Lab")
     parser.add_argument("--mock", action="store_true", help="Run offline demonstration without API calls")
     args = parser.parse_args()
 
     if args.mock or os.environ.get("MOCK_LLM") == "1":
-        run_mock()
-        return
+        sys.exit(run_mock())
 
     if not (os.environ.get("GEMINI_API_KEY") or os.environ.get("GOOGLE_API_KEY")):
         sys.exit(KEY_SETUP_HELP.strip())
@@ -88,8 +185,6 @@ def main() -> None:
         try:
             n_tok = client.models.count_tokens(model=MODEL, contents=text).total_tokens
         except Exception:
-            # Vertex AI Express Mode (AQ.... keys) blocks standalone CountTokens;
-            # read exact prompt_token_count from GenerateContent usage_metadata instead.
             ping = client.models.generate_content(
                 model=MODEL,
                 contents=text,
@@ -121,8 +216,6 @@ def main() -> None:
 
     # ------------------------------------------------------------------
     # Experiment 2: Thinking Effort (`minimal` vs `high`) on Gemini Helium
-    # (Note: Gemini 4 & Helium deprecated legacy `temperature` sampling in
-    #  favour of explicit `thinking_level` + structured `response_schema`.)
     # ------------------------------------------------------------------
     print("\n" + "=" * 72)
     print("EXPERIMENT 2 · Thinking Effort: thinking_level='minimal' vs 'high'")
@@ -150,45 +243,25 @@ def main() -> None:
         print(f"    {ans}")
 
     # ------------------------------------------------------------------
-    # Experiment 3: Strict JSON Schema extraction on branch-notice.txt
+    # Experiment 3: Strict JSON Schema extraction (TODO 1 & TODO 2)
     # ------------------------------------------------------------------
     print("\n" + "=" * 72)
-    print("EXPERIMENT 3 · Strict JSON Schema Extraction on data/branch-notice.txt")
+    print("EXPERIMENT 3 · Strict JSON Schema & Abstention (TODO 1 & TODO 2)")
     print("=" * 72)
-    schema = {
-        "type": "object",
-        "properties": {
-            "effective_date": {"type": "string"},
-            "cash_deposit_threshold_kwd": {"type": "number"},
-            "required_source_of_funds_form": {"type": "string"},
-            "old_form_last_valid_date": {"type": "string"},
-            "cheque_book_rule": {"type": "string"},
-            "compensation_promised": {"type": "string", "description": "Write NOT STATED if absent"},
-        },
-        "required": [
-            "effective_date",
-            "cash_deposit_threshold_kwd",
-            "required_source_of_funds_form",
-            "old_form_last_valid_date",
-            "cheque_book_rule",
-            "compensation_promised",
-        ],
-    }
+    prompt_used = build_extraction_prompt(BRANCH_NOTICE)
     r_json = client.models.generate_content(
         model=MODEL,
-        contents=(
-            "Extract the operational rules strictly from <notice>. "
-            "If a field is not stated in <notice>, output 'NOT STATED'.\n\n"
-            f"<notice>\n{BRANCH_NOTICE}\n</notice>"
-        ),
+        contents=prompt_used,
         config=types.GenerateContentConfig(
             thinking_config=types.ThinkingConfig(thinking_level="low"),
             response_mime_type="application/json",
-            response_schema=schema,
+            response_schema=BRANCH_NOTICE_SCHEMA,
         ),
     )
-    print(json.dumps(json.loads(r_json.text), indent=2, ensure_ascii=False))
-    print("\nTry adding a new required field (e.g. branches_affected) to `schema` above and re-running!")
+    extracted = json.loads(r_json.text)
+    print(json.dumps(extracted, indent=2, ensure_ascii=False))
+    if not verify_experiment_3(extracted, prompt_used):
+        sys.exit(1)
 
 
 if __name__ == "__main__":
