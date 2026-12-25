@@ -18,12 +18,11 @@ from agent.loop import MODEL, get_genai_client, run_agent
 import agent.tools as tools_mod
 
 KEY_SETUP_HELP = """
-GEMINI_API_KEY is not set yet! Set it up in 60 seconds (free, no credit card):
-  1. Open https://aistudio.google.com/apikey and sign in with your personal @gmail.com account.
-  2. Click 'Create API key' and copy the key (starts with AQ.... or AIza...).
-  3. Set it in your environment (NO spaces around '=', and NEVER paste inside a .py file!):
+GEMINI_API_KEY is not set yet!
+  1. Copy the GEMINI_API_KEY shared by your instructor in class.
+  2. Set it in your environment (NO spaces around '=', and NEVER paste inside a .py file!):
        - Inside this terminal:   export GEMINI_API_KEY="paste_key_here"
-       - Or persist in GitHub:   github.com/settings/codespaces -> New secret -> GEMINI_API_KEY
+       - Or paste it if Codespaces prompts for GEMINI_API_KEY on startup.
   (Note: '--mode graph' and '--mock' also work completely offline without any key!)
 """
 

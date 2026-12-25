@@ -7,7 +7,7 @@
   },
   "secrets": {
     "GEMINI_API_KEY": {
-      "description": "Paste your free Gemini API key from https://aistudio.google.com/apikey (personal @gmail.com, no credit card needed)."
+      "description": "Paste the GEMINI_API_KEY shared by your instructor in class."
     }
   },
   "customizations": {
