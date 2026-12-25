@@ -25,20 +25,49 @@ Course repository for NBK Tech Academy Wave 3 (4–5 January 2027).
 
 ---
 
-## 1. Environment Setup (Day 1 Morning, ~3 Minutes)
+## 1. How to Run in GitHub Codespaces or with Google Antigravity CLI (`agy`)
 
-You can run everything in your browser via **GitHub Codespaces** on <https://github.com/adfr/nbk-ai-agent-lab> (recommended) or locally with Python 3.10+.
+### A. Launch (or Re-open) Your Browser Workspace in GitHub Codespaces
+1. Open **<https://github.com/adfr/nbk-ai-agent-lab>** in Chrome or Edge.
+2. Click the green **`<> Code`** button → **`Codespaces`** tab → **`Create codespace on main`**.
+   - *(Tip for later sessions: to re-open this exact same workspace in Session 2 and Day 2 without losing your edits, go to <https://github.com/codespaces> and click your existing Codespace.)*
+3. Wait ~60 seconds while the container automatically installs Python 3.12, `google-genai`, `pytest`, the **Google Antigravity** VS Code extension, and the **`agy` CLI**.
+4. **Set your free `GEMINI_API_KEY`** (created at <https://aistudio.google.com/apikey> with a personal `@gmail.com` account):
+   - Paste it if Codespaces prompts you on startup, **or** run this in the bottom Terminal panel:
+     ```bash
+     export GEMINI_API_KEY="AIza..."
+     python run.py --check
+     ```
+   - *(Offline fallback if venue Wi-Fi drops: pass `--mock` to `lab1_api_explore.py` or `run.py`.)*
 
-1. **Create a free Gemini API key:** Sign in with a personal `@gmail.com` account at <https://aistudio.google.com/apikey> and click **Create API key**.
-2. **Load `GEMINI_API_KEY` into your Codespace:** Paste it when Codespaces prompts you on launch, save it under <https://github.com/settings/codespaces>, or export it in the terminal:
-   ```bash
-   export GEMINI_API_KEY="AIza..."
-   ```
-3. **Check your setup:**
-   ```bash
-   python run.py --check
-   ```
-   *(If venue Wi-Fi drops at any point, pass `--mock` to `lab1_api_explore.py` or `run.py` to use the offline simulator.)*
+### B. How to Use Your Coding Agent (Codespaces Sidebar OR Google `agy` CLI)
+Inside your Codespace (or locally on your laptop), you can drive **Google Antigravity** two ways:
+
+1. **In the VS Code / Codespaces Sidebar (GUI):**
+   - Click the **Google Antigravity** icon on the left Activity Bar (or use **GitHub Copilot Chat**).
+   - Click **Continue with Google** and sign in with your personal `@gmail.com` account (free tier).
+   - Paste your prompt or specification in the Agent panel, review the red/green diff in the editor, and accept changes.
+
+2. **Using the Google Antigravity CLI (`agy`) in the Terminal:**
+   - Inside Codespaces, `agy` is pre-installed (`agy --version`).
+   - Start the CLI from the repository folder:
+     ```bash
+     agy
+     ```
+   - On first run, follow the prompt to sign in with **Continue with Google** (`@gmail.com`) — or configure your `GEMINI_API_KEY` under **Settings > Models > API Keys** (`~/.gemini/antigravity-cli/settings.json`).
+   - Type your task directly (for example: *"Read agent/tools.py and tests/test_tools.py, then implement validate_iban, lookup_transfer, and draft_reply according to this spec..."*).
+   - Useful commands inside `agy`: `/help` (commands), `/usage` (check free plan quota), `/exit` or `Ctrl+D` twice (return to bash to run `pytest -q`).
+
+### C. Optional: Running Locally on Your Laptop Instead of Codespaces
+If you prefer your own terminal over GitHub Codespaces (requires Python 3.10+):
+```bash
+git clone https://github.com/adfr/nbk-ai-agent-lab.git
+cd nbk-ai-agent-lab
+pip install -r requirements.txt
+export GEMINI_API_KEY="AIza..."          # PowerShell: $env:GEMINI_API_KEY="AIza..."
+curl -fsSL https://antigravity.google/cli/install.sh | bash   # Windows PowerShell: irm https://antigravity.google/cli/install.ps1 | iex
+python run.py --check && agy
+```
 
 ---
 
