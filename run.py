@@ -20,7 +20,7 @@ import agent.tools as tools_mod
 KEY_SETUP_HELP = """
 GEMINI_API_KEY is not set yet! Set it up in 60 seconds (free, no credit card):
   1. Open https://aistudio.google.com/apikey and sign in with your personal @gmail.com account.
-  2. Click 'Create API key' and copy the key (starts with AIza... or Vertex Express AQ....).
+  2. Click 'Create API key' and copy the key (starts with AQ.... or AIza...).
   3. Set it in your environment (NO spaces around '=', and NEVER paste inside a .py file!):
        - Inside this terminal:   export GEMINI_API_KEY="paste_key_here"
        - Or persist in GitHub:   github.com/settings/codespaces -> New secret -> GEMINI_API_KEY
@@ -47,7 +47,8 @@ def check_setup() -> int:
     if not key:
         print(KEY_SETUP_HELP.strip())
         return 1
-    backend = "Vertex AI Express Mode (vertexai=True)" if key.startswith("AQ.") else "Google AI Studio"
+    use_vertex = os.environ.get("GOOGLE_GENAI_USE_VERTEXAI", "").lower() in ("1", "true", "yes")
+    backend = "Vertex AI (vertexai=True)" if use_vertex else "Google AI Studio (Gemini Developer API)"
     print(f"GEMINI_API_KEY: set ({key[:6]}... length={len(key)}, backend={backend}) ✓")
     try:
         from google.genai import types

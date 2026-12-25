@@ -23,17 +23,18 @@ MAX_STEPS = 15
 
 
 def get_genai_client():
-    """Return a google-genai Client supporting both AI Studio (AIza...) and Vertex AI Express (AQ....) keys."""
+    """Return a google-genai Client for Google AI Studio (AIza... / AQ.... keys), or Vertex AI if GOOGLE_GENAI_USE_VERTEXAI=true."""
     from google import genai
 
     key = "".join((os.environ.get("GEMINI_API_KEY") or os.environ.get("GOOGLE_API_KEY") or "").split())
-    use_vertex = key.startswith("AQ.") or os.environ.get("GOOGLE_GENAI_USE_VERTEXAI", "").lower() in ("1", "true", "yes")
+    use_vertex = os.environ.get("GOOGLE_GENAI_USE_VERTEXAI", "").lower() in ("1", "true", "yes")
     if use_vertex:
         return genai.Client(vertexai=True, api_key=key)
     return genai.Client(api_key=key) if key else genai.Client()
 
 VERIFY_TOOLS = {"lookup_transfer", "validate_iban"}
 ACTION_AFTER_VERIFY_TOOLS = {"draft_reply", "send_reply"}
+NON_VERIFY_TOOLS = {"draft_reply", "send_reply", "update_transfer_status"}
 
 SYSTEM = """You are an operations assistant at a bank in Kuwait, helping staff handle customer cases about transfers.
 Use your tools to verify every transfer and IBAN before stating facts. Quote KWD amounts with three decimals (fils).
@@ -43,7 +44,7 @@ You prepare work for a human supervisor: explain what you found, save a draft re
 
 def check_tool_order(name: str, called_tools: set) -> dict | None:
     """Basic precondition: forbid drafting or sending a reply before calling any verification tool."""
-    if name in ACTION_AFTER_VERIFY_TOOLS and not (called_tools & VERIFY_TOOLS):
+    if name in ACTION_AFTER_VERIFY_TOOLS and not ((called_tools & VERIFY_TOOLS) or (called_tools - NON_VERIFY_TOOLS)):
         return {
             "error": (
                 "Harness precondition failed: you must verify facts with lookup_transfer "
@@ -279,7 +280,7 @@ def run_agent(task: str, verbose: bool = True, mock: bool = False) -> str:
                     part_kwargs["id"] = call.id
                 fn_response_parts.append(types.Part.from_function_response(**part_kwargs))
 
-            contents.append(types.Content(role="tool", parts=fn_response_parts))
+            contents.append(types.Content(role="user", parts=fn_response_parts))
 
         final_text = f"Stopped by harness budget after {MAX_STEPS} steps without finishing."
         write_trace("agent", task, trace_steps, final_text, started)

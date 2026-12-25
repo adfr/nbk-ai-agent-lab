@@ -46,11 +46,12 @@ def run_graph(task: str, verbose: bool = True) -> str:
     try:
         # Node 2: Deterministic lookup of rejected rows for this customer only
         res = step_call("lookup", "lookup_transfer", {"customer_id": cid, "status": "Rejected"})
-        if "error" in res:
-            msg = f"Graph halted at Node 2: {res['error']}"
+        rows = res.get("rows", []) if isinstance(res, dict) else []
+        first_err = res.get("error") or (rows[0].get("error") if rows and isinstance(rows[0], dict) else None)
+        if first_err:
+            msg = f"Graph halted at Node 2: {first_err}"
             write_trace("graph", task, steps, msg, started)
             return msg
-        rows = res.get("rows", [])
         if not rows:
             msg = f"Graph complete: 0 rejected transfers found for {cid}."
             write_trace("graph", task, steps, msg, started)
